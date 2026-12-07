@@ -31,16 +31,18 @@
         .drawer-item { display: flex; align-items: center; gap: 12px; padding: 14px 16px; color: #dc2626; font-weight: 700; font-size: 1.05rem; border-radius: 10px; cursor: pointer; text-decoration: none; transition: background 0.2s; }
         .drawer-item:hover { background: #fef2f2; }
 
-        /* Professional Top-to-Bottom Login Screen Layout */
+        /* Bottom-Anchored Login Screen That Moves Above Keyboard */
         .login-container { 
             display: flex; flex-direction: column; justify-content: space-between; 
-            height: 100vh; height: 100dvh; width: 100vw; padding: 40px 24px 80px 24px; background: #ffffff; 
-            position: fixed; top: 0; left: 0; z-index: 5000; 
+            height: 100vh; height: 100dvh; width: 100vw;
+            padding: 40px 24px 28px 24px; background: #ffffff; 
+            position: fixed; top: 0; left: 0; z-index: 5000; overflow-y: auto;
+            transition: height 0.18s ease-out, top 0.18s ease-out;
         }
         .login-top-section { width: 100%; max-width: 400px; margin: 0 auto; text-align: left; }
         .login-top-section h2 { margin-bottom: 6px; color: #0f172a; font-size: 2.2rem; font-weight: 900; letter-spacing: -0.5px; }
-        .login-top-section p { color: #64748b; font-size: 1.05rem; margin-bottom: 30px; font-weight: 600; }
-        .login-bottom-section { width: 100%; max-width: 400px; margin: 0 auto; }
+        .login-top-section p { color: #64748b; font-size: 1.05rem; margin-bottom: 28px; font-weight: 600; }
+        .login-bottom-section { width: 100%; max-width: 400px; margin: 20px auto 0 auto; flex-shrink: 0; }
 
         .container { padding: 20px; padding-bottom: 120px; }
         .hidden { display: none !important; }
@@ -255,7 +257,7 @@
         <div>कृपया प्रतीक्षा करें...</div>
     </div>
 
-    <!-- Professional Top-to-Bottom Login View -->
+    <!-- Bottom-Anchored Login View -->
     <div id="loginView" class="login-container hidden">
         <div class="login-top-section">
             <h2>EMI Tracker</h2>
@@ -408,7 +410,6 @@
         // --- 100% PERFECT PWA GENERATOR (Dynamically generates PNG icons required by Chrome for App Drawer) ---
         (function initPWA() {
             try {
-                // Generate strict base64 PNG icons dynamically to satisfy Chrome's App Drawer requirements
                 function createPngIcon(size) {
                     const canvas = document.createElement('canvas');
                     canvas.width = size; canvas.height = size;
@@ -428,7 +429,6 @@
                 const icon192 = createPngIcon(192);
                 const icon512 = createPngIcon(512);
                 
-                // Chrome WebAPK (App Drawer) requires strictly matched scope and start_url
                 const urlObj = new URL(window.location.href);
                 urlObj.search = ''; 
                 const startUrl = urlObj.href;
@@ -455,7 +455,6 @@
                 manifestTag.href = 'data:application/manifest+json;charset=utf-8,' + encodeURIComponent(JSON.stringify(manifest));
                 document.head.appendChild(manifestTag);
 
-                // Service Worker is still required for local install triggers
                 if ('serviceWorker' in navigator) {
                     const swCode = `
                         self.addEventListener('install', e => self.skipWaiting());
@@ -485,6 +484,35 @@
         let currentView = 'dashboard';
         let ignoringPopState = false;
 
+        // Dock Login button right above mobile keyboard when open, return to bottom when closed
+        function syncLoginPosition() {
+            const loginView = document.getElementById('loginView');
+            if (!loginView || loginView.classList.contains('hidden')) return;
+
+            if (window.visualViewport) {
+                const vv = window.visualViewport;
+                const keyboardClosed = vv.height >= window.innerHeight - 60;
+                loginView.style.top = vv.offsetTop + 'px';
+                loginView.style.height = vv.height + 'px';
+                loginView.style.paddingBottom = keyboardClosed ? '28px' : '16px';
+            } else {
+                loginView.style.top = '0px';
+                loginView.style.height = window.innerHeight + 'px';
+                loginView.style.paddingBottom = '28px';
+            }
+        }
+
+        (function initKeyboardDock() {
+            if (window.visualViewport) {
+                window.visualViewport.addEventListener('resize', syncLoginPosition);
+                window.visualViewport.addEventListener('scroll', syncLoginPosition);
+            }
+            window.addEventListener('resize', syncLoginPosition);
+            document.addEventListener('focusout', () => {
+                setTimeout(syncLoginPosition, 80);
+            });
+        })();
+
         function pushAppState(viewName) {
             currentView = viewName;
             try {
@@ -506,7 +534,6 @@
                 return;
             }
 
-            // Close open overlays/modals first if any are visible
             const customDialog = document.getElementById('customDialogOverlay');
             if (customDialog && customDialog.classList.contains('show')) {
                 closeDialog();
@@ -538,12 +565,10 @@
             loader.classList.toggle('show', show);
         }
 
-        // Check if App is already running in Standalone (Installed) mode
         function isAppInstalled() {
             return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
         }
 
-        // Banner Pop-up Logic
         function showInstallPopupIfNeeded() {
             if (isAppInstalled()) return;
 
@@ -555,7 +580,6 @@
             }
         }
 
-        // App Initialization
         window.addEventListener('load', () => {
             try {
                 history.replaceState({ emiView: 'dashboard' }, '', window.location.href);
@@ -564,12 +588,13 @@
             if (currentMobile) {
                 startApp();
             } else {
-                document.getElementById('loginView').classList.remove('hidden');
+                const loginView = document.getElementById('loginView');
+                loginView.classList.remove('hidden');
+                syncLoginPosition();
                 showInstallPopupIfNeeded(); 
             }
         });
 
-        // Store the native event if Chrome fires it
         window.addEventListener('beforeinstallprompt', (e) => {
             e.preventDefault();
             deferredPrompt = e;
@@ -594,7 +619,6 @@
             localStorage.setItem('install_dismissed', 'true');
         }
 
-        // Native Share App Logic
         function shareApp() {
             if (navigator.share) {
                 navigator.share({
@@ -892,7 +916,6 @@
             });
         }
 
-        // Helper function to calculate exact EMI date for a given installment index
         function getInstallmentDateString(startDateStr, cycle, installmentNumber) {
             if (!startDateStr) return 'N/A';
             let parts = startDateStr.split('-');
@@ -930,7 +953,6 @@
                 let progressPercent = totalCount > 0 ? (paidCount / totalCount) * 100 : 0;
                 let cycleText = loan.cycle === 'Weekly' ? 'Week' : 'Month';
 
-                // Calculate Last Paid Date & Upcoming Date
                 let lastPaidDate = paidCount > 0 
                     ? getInstallmentDateString(loan.startDate, loan.cycle, paidCount) 
                     : 'Not Paid Yet';
