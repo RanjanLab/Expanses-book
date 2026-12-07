@@ -274,7 +274,7 @@
     <div id="appView" class="hidden">
         <header>
             <button class="menu-btn" id="menuBtn" onclick="toggleDrawer()">☰</button>
-            <button class="back-btn" id="backBtn" onclick="showDashboard()">❮</button>
+            <button class="back-btn" id="backBtn" onclick="handleHeaderBack()">❮</button>
             <span id="headerTitle">My EMIs</span>
             
             <div class="header-actions">
@@ -335,7 +335,7 @@
                     </select>
                 </div>
                 <button class="btn" onclick="saveLoanToSheet()">Save Details</button>
-                <button class="btn btn-cancel" onclick="showDashboard()">Cancel</button>
+                <button class="btn btn-cancel" onclick="handleHeaderBack()">Cancel</button>
             </div>
         </div>
 
@@ -482,6 +482,56 @@
         let editingLoanId = null;
         let dialogCallback = null;
         let deferredPrompt = null;
+        let currentView = 'dashboard';
+        let ignoringPopState = false;
+
+        function pushAppState(viewName) {
+            currentView = viewName;
+            try {
+                history.pushState({ emiView: viewName }, '', window.location.href);
+            } catch (e) {}
+        }
+
+        function handleHeaderBack() {
+            if (window.history.state && window.history.state.emiView && window.history.state.emiView !== 'dashboard') {
+                history.back();
+            } else {
+                showDashboard(false);
+            }
+        }
+
+        window.addEventListener('popstate', (event) => {
+            if (ignoringPopState) {
+                ignoringPopState = false;
+                return;
+            }
+
+            // Close open overlays/modals first if any are visible
+            const customDialog = document.getElementById('customDialogOverlay');
+            if (customDialog && customDialog.classList.contains('show')) {
+                closeDialog();
+                pushAppState(currentView);
+                return;
+            }
+
+            const statusModal = document.getElementById('statusModal');
+            if (statusModal && statusModal.classList.contains('show')) {
+                closeStatusModal();
+                pushAppState(currentView);
+                return;
+            }
+
+            const drawer = document.getElementById('appDrawer');
+            if (drawer && drawer.classList.contains('show')) {
+                toggleDrawer();
+                pushAppState(currentView);
+                return;
+            }
+
+            if (currentView !== 'dashboard') {
+                showDashboard(false);
+            }
+        });
 
         function showLoader(show) {
             let loader = document.getElementById('loaderOverlay');
@@ -507,6 +557,10 @@
 
         // App Initialization
         window.addEventListener('load', () => {
+            try {
+                history.replaceState({ emiView: 'dashboard' }, '', window.location.href);
+            } catch (e) {}
+
             if (currentMobile) {
                 startApp();
             } else {
@@ -703,7 +757,12 @@
             closeDialog();
         }
 
-        function showDashboard() {
+        function showDashboard(syncHistory = true) {
+            if (syncHistory && currentView !== 'dashboard' && window.history.state && window.history.state.emiView && window.history.state.emiView !== 'dashboard') {
+                ignoringPopState = true;
+                history.back();
+            }
+            currentView = 'dashboard';
             document.getElementById('dashboardView').classList.remove('hidden');
             document.getElementById('addFormView').classList.add('hidden');
             document.getElementById('detailView').classList.add('hidden');
@@ -717,6 +776,7 @@
         }
 
         function showAddForm() {
+            pushAppState('addForm');
             document.getElementById('dashboardView').classList.add('hidden');
             document.getElementById('addFormView').classList.remove('hidden');
             document.getElementById('detailView').classList.add('hidden');
@@ -729,6 +789,7 @@
         }
 
         function showDetailView(loanId) {
+            pushAppState('detail');
             currentActiveLoanId = loanId;
             document.getElementById('dashboardView').classList.add('hidden');
             document.getElementById('addFormView').classList.add('hidden');
@@ -756,6 +817,7 @@
             event.stopPropagation();
             let loan = loans.find(l => l.id === id);
             if(loan) {
+                pushAppState('editForm');
                 editingLoanId = id;
                 document.getElementById('companyName').value = loan.companyName;
                 document.getElementById('emiAmount').value = loan.emiAmount;
@@ -826,7 +888,7 @@
             .then(data => {
                 showLoader(false);
                 fetchLoansFromSheet(false);
-                showDashboard();
+                showDashboard(true);
             });
         }
 
