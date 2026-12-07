@@ -45,10 +45,61 @@
         .container { padding: 20px; padding-bottom: 120px; }
         .hidden { display: none !important; }
 
-        /* Dashboard Loading Spinner */
-        .dashboard-spinner-container { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 60px 20px; text-align: center; }
-        .dash-spinner { width: 45px; height: 45px; border: 4px solid #e2e8f0; border-top: 4px solid #1e3a8a; border-radius: 50%; animation: spin 0.8s linear infinite; margin-bottom: 16px; }
-        .dash-spinner-text { color: #475569; font-size: 1.1rem; font-weight: 700; }
+        /* Top EMI Loading Message Banner */
+        .top-loading-banner {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            background: #eff6ff;
+            color: #1e3a8a;
+            border: 1.5px solid #bfdbfe;
+            padding: 12px 16px;
+            border-radius: 12px;
+            margin-bottom: 16px;
+            font-size: 0.95rem;
+            font-weight: 800;
+            box-shadow: 0 3px 10px rgba(30, 58, 138, 0.06);
+        }
+        .mini-spinner {
+            width: 18px;
+            height: 18px;
+            border: 2.5px solid rgba(30, 58, 138, 0.25);
+            border-top: 2.5px solid #1e3a8a;
+            border-radius: 50%;
+            animation: spin 0.75s linear infinite;
+            flex-shrink: 0;
+        }
+
+        /* Professional Shimmer Skeleton Loading for EMIs */
+        .skeleton-card {
+            background: #ffffff;
+            padding: 22px;
+            border-radius: 16px;
+            box-shadow: 0 6px 15px rgba(0,0,0,0.04);
+            margin-bottom: 18px;
+            border: 1.5px solid #e2e8f0;
+        }
+        .skeleton-box {
+            background: linear-gradient(90deg, #f1f5f9 25%, #e2e8f0 50%, #f1f5f9 75%);
+            background-size: 200% 100%;
+            animation: skeletonWave 1.4s ease-in-out infinite;
+            border-radius: 8px;
+        }
+        .skeleton-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+        .skeleton-title { height: 22px; width: 55%; margin-bottom: 10px; border-radius: 6px; }
+        .skeleton-amount { height: 26px; width: 42%; margin-bottom: 14px; border-radius: 6px; }
+        .skeleton-badge { height: 30px; width: 220px; margin-bottom: 8px; border-radius: 8px; }
+        .skeleton-actions { display: flex; gap: 6px; }
+        .skeleton-btn { width: 30px; height: 30px; border-radius: 7px; }
+        .skeleton-footer { margin-top: 16px; padding-top: 14px; border-top: 1.5px dashed #e2e8f0; }
+        .skeleton-meta { display: flex; justify-content: space-between; margin-bottom: 10px; }
+        .skeleton-meta-item { height: 15px; width: 28%; border-radius: 5px; }
+        .skeleton-bar { height: 14px; width: 100%; border-radius: 12px; }
+
+        @keyframes skeletonWave {
+            0% { background-position: 200% 0; }
+            100% { background-position: -200% 0; }
+        }
 
         /* Dashboard & Card Styles */
         .card { background: #ffffff; padding: 22px; border-radius: 16px; box-shadow: 0 6px 15px rgba(0,0,0,0.06); margin-bottom: 18px; cursor: pointer; border: 1.5px solid #cbd5e1; position: relative; transition: transform 0.15s ease; }
@@ -84,6 +135,10 @@
         .progress-bar-bg { background: #e2e8f0; border-radius: 12px; height: 18px; width: 100%; overflow: hidden; margin-top: 12px; box-shadow: inset 0 2px 4px rgba(0,0,0,0.08); }
         .progress-bar-fill { height: 100%; background: #059669; border-radius: 12px; transition: width 0.8s cubic-bezier(0.4, 0, 0.2, 1); width: 0%; position: relative; overflow: hidden; box-shadow: 0 0 12px rgba(5, 150, 105, 0.6); }
         .progress-bar-fill::after { content: ''; position: absolute; top: 0; left: -100%; width: 50%; height: 100%; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.9), transparent); transform: skewX(-20deg); animation: shimmer 4s infinite linear; }
+        @keyframes shimmer {
+            0% { left: -100%; }
+            100% { left: 200%; }
+        }
         
         /* Compact Edit & Delete Buttons matching Text Size */
         .card-actions { display: flex; gap: 6px; flex-shrink: 0; align-items: center; }
@@ -440,14 +495,13 @@
 
         // Banner Pop-up Logic
         function showInstallPopupIfNeeded() {
-            // Agar app pehle se install ho chuki hai, toh banner nahi dikhana hai
             if (isAppInstalled()) return;
 
             if (!localStorage.getItem('install_dismissed')) {
                 setTimeout(() => { 
                     let banner = document.getElementById('installBanner');
                     if(banner) banner.classList.add('show'); 
-                }, 1000); // 1 second ke andar pop-up aayega
+                }, 1000);
             }
         }
 
@@ -469,7 +523,6 @@
 
         function triggerUniversalInstall() {
             if (deferredPrompt) {
-                // Shows the Native Android/Chrome Install Dialog (Download/Install to App Drawer)
                 deferredPrompt.prompt();
                 deferredPrompt.userChoice.then((choiceResult) => {
                     if (choiceResult.outcome === 'accepted') {
@@ -543,16 +596,59 @@
             document.getElementById('drawerMobileTitle').innerText = "+91 " + currentMobile;
         }
 
-        function startApp() {
-            document.getElementById('appView').classList.remove('hidden');
-            
-            document.getElementById('loanList').innerHTML = `
-                <div class="dashboard-spinner-container">
-                    <div class="dash-spinner"></div>
-                    <div class="dash-spinner-text">Loading your EMIs...</div>
+        function renderEmiSkeletons() {
+            return `
+                <div class="top-loading-banner">
+                    <div class="mini-spinner"></div>
+                    <span>Loading EMIs...</span>
+                </div>
+                <div class="skeleton-card">
+                    <div class="skeleton-top">
+                        <div style="flex: 1;">
+                            <div class="skeleton-box skeleton-title"></div>
+                            <div class="skeleton-box skeleton-amount"></div>
+                            <div class="skeleton-box skeleton-badge"></div>
+                            <div class="skeleton-box skeleton-badge" style="margin-bottom: 0;"></div>
+                        </div>
+                        <div class="skeleton-actions">
+                            <div class="skeleton-box skeleton-btn"></div>
+                            <div class="skeleton-box skeleton-btn"></div>
+                        </div>
+                    </div>
+                    <div class="skeleton-footer">
+                        <div class="skeleton-meta">
+                            <div class="skeleton-box skeleton-meta-item"></div>
+                            <div class="skeleton-box skeleton-meta-item"></div>
+                        </div>
+                        <div class="skeleton-box skeleton-bar"></div>
+                    </div>
+                </div>
+                <div class="skeleton-card" style="opacity: 0.78;">
+                    <div class="skeleton-top">
+                        <div style="flex: 1;">
+                            <div class="skeleton-box skeleton-title" style="width: 48%;"></div>
+                            <div class="skeleton-box skeleton-amount" style="width: 38%;"></div>
+                            <div class="skeleton-box skeleton-badge"></div>
+                        </div>
+                        <div class="skeleton-actions">
+                            <div class="skeleton-box skeleton-btn"></div>
+                            <div class="skeleton-box skeleton-btn"></div>
+                        </div>
+                    </div>
+                    <div class="skeleton-footer">
+                        <div class="skeleton-meta">
+                            <div class="skeleton-box skeleton-meta-item"></div>
+                            <div class="skeleton-box skeleton-meta-item"></div>
+                        </div>
+                        <div class="skeleton-box skeleton-bar"></div>
+                    </div>
                 </div>
             `;
-            
+        }
+
+        function startApp() {
+            document.getElementById('appView').classList.remove('hidden');
+            document.getElementById('loanList').innerHTML = renderEmiSkeletons();
             fetchLoansFromSheet(false);
         }
 
@@ -573,7 +669,7 @@
             .catch(err => {
                 if(showSpinner) showLoader(false);
                 let list = document.getElementById('loanList');
-                if(list && list.innerHTML.includes('dash-spinner')) {
+                if(list && list.innerHTML.includes('skeleton-card')) {
                     list.innerHTML = '<div style="text-align:center; color:#dc2626; margin-top:40px; padding:25px; background:white; border-radius:16px; border:2px solid #fecaca; font-weight:700;">Failed to load data. Please refresh.</div>';
                 }
             });
