@@ -108,7 +108,7 @@
         .card-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
         .card-title { font-size: 1.25rem; font-weight: 800; color: #0f172a; margin-bottom: 6px; line-height: 1.25; }
         
-        /* Highlighted Last Paid & Upcoming Date Badges */
+        /* Highlighted Last Paid, Upcoming & Late Delay Date Badges */
         .emi-dates-info { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; font-size: 0.88rem; font-weight: 700; }
         .emi-date-badge {
             display: inline-flex;
@@ -117,7 +117,7 @@
             padding: 6px 11px;
             border-radius: 8px;
             width: 100%;
-            max-width: 245px;
+            max-width: 260px;
         }
         .emi-date-badge.last-paid {
             background-color: #dcfce7;
@@ -128,6 +128,12 @@
             background-color: #fee2e2;
             color: #991b1b;
             border: 1px solid #fca5a5;
+        }
+        .emi-date-badge.late-delay {
+            background-color: #dc2626;
+            color: #ffffff;
+            border: 1px solid #b91c1c;
+            box-shadow: 0 2px 6px rgba(220, 38, 38, 0.25);
         }
         .emi-date-badge strong { font-weight: 800; margin-left: 6px; }
 
@@ -224,8 +230,20 @@
         .emi-row { display: flex; justify-content: space-between; align-items: center; padding: 18px; background: #ffffff; margin-bottom: 14px; border-radius: 14px; border: 2px solid #cbd5e1; border-left: 8px solid #94a3b8; box-shadow: 0 3px 8px rgba(0,0,0,0.03); cursor: pointer; transition: all 0.2s; }
         .emi-row.paid { border-left-color: #059669; background: #f0fdf4; }
         .emi-row.unpaid { border-left-color: #dc2626; background: #fef2f2; }
+        .emi-row.overdue { border-color: #fca5a5; border-left-color: #b91c1c; background: #fef2f2; }
         .emi-info strong { font-size: 1.2rem; color: #0f172a; display: block; margin-bottom: 4px; font-weight: 800; }
-        .emi-info span { font-size: 0.95rem; color: #334155; font-weight: 600; }
+        .emi-info span { font-size: 0.95rem; color: #334155; font-weight: 600; display: block; }
+        .emi-late-tag {
+            display: inline-block;
+            margin-top: 6px;
+            padding: 3px 9px;
+            border-radius: 6px;
+            background: #dc2626;
+            color: #ffffff;
+            font-size: 0.78rem;
+            font-weight: 800;
+            letter-spacing: 0.2px;
+        }
         .row-action { display: flex; align-items: center; gap: 12px; }
         
         .status-badge { padding: 8px 14px; border-radius: 20px; font-size: 0.8rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; }
@@ -989,20 +1007,38 @@
             });
         }
 
-        function getInstallmentDateString(startDateStr, cycle, installmentNumber) {
-            if (!startDateStr) return 'N/A';
+        // Helper: Return local midnight Date object for an installment
+        function getInstallmentDateObj(startDateStr, cycle, installmentNumber) {
+            if (!startDateStr) return null;
             let parts = startDateStr.split('-');
             let dateObj = parts.length === 3 
                 ? new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, parseInt(parts[2])) 
                 : new Date(startDateStr);
-            
-            if (isNaN(dateObj.getTime())) return 'N/A';
+
+            if (isNaN(dateObj.getTime())) return null;
 
             if (cycle === 'Weekly') {
                 dateObj.setDate(dateObj.getDate() + ((installmentNumber - 1) * 7));
             } else {
                 dateObj.setMonth(dateObj.getMonth() + (installmentNumber - 1));
             }
+            dateObj.setHours(0, 0, 0, 0);
+            return dateObj;
+        }
+
+        // Helper: Calculate how many days an unpaid installment is delayed (0 if not late)
+        function getDelayDays(dueDateObj) {
+            if (!dueDateObj) return 0;
+            let today = new Date();
+            today.setHours(0, 0, 0, 0);
+            let diffMs = today.getTime() - dueDateObj.getTime();
+            let diffDays = Math.round(diffMs / (1000 * 60 * 60 * 24));
+            return diffDays > 0 ? diffDays : 0;
+        }
+
+        function getInstallmentDateString(startDateStr, cycle, installmentNumber) {
+            let dateObj = getInstallmentDateObj(startDateStr, cycle, installmentNumber);
+            if (!dateObj) return 'N/A';
             return dateObj.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
         }
 
@@ -1032,6 +1068,23 @@
                 let upcomingDate = paidCount < totalCount 
                     ? getInstallmentDateString(loan.startDate, loan.cycle, paidCount + 1) 
                     : 'All Paid';
+
+                // Check for Late / Delayed unpaid EMIs
+                let lateBadgeHtml = '';
+                if (paidCount < totalCount) {
+                    let nextDueObj = getInstallmentDateObj(loan.startDate, loan.cycle, paidCount + 1);
+                    let delayDays = getDelayDays(nextDueObj);
+                    if (delayDays > 0) {
+                        let overdueCount = 0;
+                        for (let i = paidCount + 1; i <= totalCount; i++) {
+                            let dObj = getInstallmentDateObj(loan.startDate, loan.cycle, i);
+                            if (getDelayDays(dObj) > 0) overdueCount++;
+                        }
+                        let dayLabel = `${delayDays} ${delayDays === 1 ? 'Day' : 'Days'}`;
+                        let extraCount = overdueCount > 1 ? ` (${overdueCount} Late)` : '';
+                        lateBadgeHtml = `<span class="emi-date-badge late-delay">⚠ Delay : <strong>${dayLabel}${extraCount}</strong></span>`;
+                    }
+                }
                 
                 card.innerHTML = `
                     <div class="card-header">
@@ -1043,6 +1096,7 @@
                             <div class="emi-dates-info">
                                 <span class="emi-date-badge last-paid">Last Paid : <strong>${lastPaidDate}</strong></span>
                                 <span class="emi-date-badge upcoming">Upcoming : <strong>${upcomingDate}</strong></span>
+                                ${lateBadgeHtml}
                             </div>
                         </div>
                         <div class="more-menu-wrap" onclick="event.stopPropagation()">
@@ -1101,21 +1155,20 @@
             let list = document.getElementById('emiScheduleList');
             list.innerHTML = '';
 
-            let startDateObj = new Date(loan.startDate);
             for(let i = 1; i <= loan.totalEmis; i++) {
                 let isPaid = i <= loan.paidInstallments;
-                let emiDate = new Date(startDateObj);
-                
-                if (loan.cycle === 'Weekly') {
-                    emiDate.setDate(emiDate.getDate() + ((i - 1) * 7));
-                } else {
-                    emiDate.setMonth(emiDate.getMonth() + (i - 1));
-                }
-                
-                let dateString = emiDate.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+                let emiDate = getInstallmentDateObj(loan.startDate, loan.cycle, i);
+                let dateString = emiDate 
+                    ? emiDate.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) 
+                    : 'N/A';
+
+                let delayDays = !isPaid ? getDelayDays(emiDate) : 0;
+                let lateTagHtml = delayDays > 0 
+                    ? `<div class="emi-late-tag">⚠ ${delayDays} ${delayDays === 1 ? 'Day' : 'Days'} Late</div>` 
+                    : '';
 
                 let row = document.createElement('div');
-                row.className = `emi-row ${isPaid ? 'paid' : 'unpaid'}`;
+                row.className = `emi-row ${isPaid ? 'paid' : (delayDays > 0 ? 'unpaid overdue' : 'unpaid')}`;
                 row.id = `emiRow_${i}`;
                 row.onclick = () => openStatusModal(i, dateString);
                 
@@ -1123,6 +1176,7 @@
                     <div class="emi-info">
                         <strong>EMI ${i}</strong>
                         <span>${dateString} • ₹${loan.emiAmount}</span>
+                        ${lateTagHtml}
                     </div>
                     <div class="row-action" id="rowAction_${i}">
                         <div class="status-badge ${isPaid ? 'status-paid' : 'status-unpaid'}">
