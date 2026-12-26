@@ -47,6 +47,71 @@
         .container { padding: 20px; padding-bottom: 120px; }
         .hidden { display: none !important; }
 
+        /* Top Total EMI Amount Summary Card */
+        .total-summary-card {
+            background: linear-gradient(135deg, #1e3a8a 0%, #1d4ed8 100%);
+            color: #ffffff;
+            padding: 20px 22px;
+            border-radius: 18px;
+            margin-bottom: 18px;
+            box-shadow: 0 8px 22px rgba(30, 58, 138, 0.22);
+            border: 1.5px solid #1e40af;
+        }
+        .total-summary-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 6px;
+        }
+        .total-summary-label {
+            font-size: 0.85rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.6px;
+            color: #dbeafe;
+        }
+        .total-summary-pill {
+            background: rgba(255, 255, 255, 0.18);
+            color: #ffffff;
+            font-size: 0.78rem;
+            font-weight: 800;
+            padding: 4px 10px;
+            border-radius: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.28);
+        }
+        .total-summary-amount {
+            font-size: 2rem;
+            font-weight: 900;
+            letter-spacing: -0.5px;
+            line-height: 1.2;
+            color: #ffffff;
+        }
+        .total-summary-footer {
+            margin-top: 14px;
+            padding-top: 12px;
+            border-top: 1px solid rgba(255, 255, 255, 0.22);
+            display: flex;
+            justify-content: space-between;
+            gap: 12px;
+        }
+        .total-summary-sub {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+        .total-summary-sub span {
+            font-size: 0.78rem;
+            font-weight: 700;
+            color: #bfdbfe;
+            text-transform: uppercase;
+        }
+        .total-summary-sub strong {
+            font-size: 1rem;
+            font-weight: 800;
+            color: #ffffff;
+        }
+
         /* Top EMI Loading Message Banner */
         .top-loading-banner {
             display: flex;
@@ -373,6 +438,7 @@
 
         <!-- Dashboard View -->
         <div id="dashboardView" class="container">
+            <div id="totalEmiSummaryCard" class="total-summary-card hidden"></div>
             <div id="loanList"></div>
             <button class="fab" id="addEmiFab" onclick="showAddForm()">+</button>
         </div>
@@ -550,6 +616,10 @@
         let deferredPrompt = null;
         let currentView = 'dashboard';
         let ignoringPopState = false;
+
+        function formatINR(amount) {
+            return Number(amount || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+        }
 
         // Close open three-dot card menus when tapping outside
         function closeAllCardMenus() {
@@ -812,6 +882,7 @@
 
         function startApp() {
             document.getElementById('appView').classList.remove('hidden');
+            document.getElementById('totalEmiSummaryCard').classList.add('hidden');
             document.getElementById('loanList').innerHTML = renderEmiSkeletons();
             fetchLoansFromSheet(false);
         }
@@ -1044,12 +1115,54 @@
 
         function renderDashboard() {
             let list = document.getElementById('loanList');
+            let summaryCard = document.getElementById('totalEmiSummaryCard');
             list.innerHTML = '';
             
             if(loans.length === 0) {
+                summaryCard.classList.add('hidden');
+                summaryCard.innerHTML = '';
                 list.innerHTML = '<div style="text-align:center; color:#475569; margin-top:40px; padding:25px; background:white; border-radius:16px; border:2px dashed #94a3b8; font-weight:700; font-size:1.1rem;">No EMIs found.<br>Click + to add your first EMI.</div>';
                 return;
             }
+
+            // Calculate Top Summary Card Totals
+            let totalActiveEmiAmount = 0;
+            let totalPaidAmount = 0;
+            let totalRemainingAmount = 0;
+            let activeLoanCount = 0;
+
+            loans.forEach(loan => {
+                let emiAmt = parseFloat(loan.emiAmount) || 0;
+                let paidCount = parseInt(loan.paidInstallments) || 0;
+                let totalCount = parseInt(loan.totalEmis) || 0;
+                let remainingCount = Math.max(0, totalCount - paidCount);
+
+                if (remainingCount > 0) {
+                    totalActiveEmiAmount += emiAmt;
+                    activeLoanCount++;
+                }
+                totalPaidAmount += paidCount * emiAmt;
+                totalRemainingAmount += remainingCount * emiAmt;
+            });
+
+            summaryCard.innerHTML = `
+                <div class="total-summary-top">
+                    <span class="total-summary-label">Total EMI Amount</span>
+                    <span class="total-summary-pill">${activeLoanCount} Active</span>
+                </div>
+                <div class="total-summary-amount">₹${formatINR(totalActiveEmiAmount)}</div>
+                <div class="total-summary-footer">
+                    <div class="total-summary-sub">
+                        <span>Total Paid</span>
+                        <strong>₹${formatINR(totalPaidAmount)}</strong>
+                    </div>
+                    <div class="total-summary-sub" style="text-align: right;">
+                        <span>Remaining</span>
+                        <strong>₹${formatINR(totalRemainingAmount)}</strong>
+                    </div>
+                </div>
+            `;
+            summaryCard.classList.remove('hidden');
 
             loans.forEach(loan => {
                 let card = document.createElement('div');
