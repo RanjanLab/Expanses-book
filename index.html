@@ -91,25 +91,28 @@
             margin-top: 14px;
             padding-top: 12px;
             border-top: 1px solid rgba(255, 255, 255, 0.22);
-            display: flex;
-            justify-content: space-between;
-            gap: 12px;
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
         }
         .total-summary-sub {
             display: flex;
             flex-direction: column;
             gap: 2px;
+            min-width: 0;
         }
         .total-summary-sub span {
-            font-size: 0.78rem;
+            font-size: 0.72rem;
             font-weight: 700;
             color: #bfdbfe;
             text-transform: uppercase;
+            white-space: nowrap;
         }
         .total-summary-sub strong {
-            font-size: 1rem;
+            font-size: 0.95rem;
             font-weight: 800;
             color: #ffffff;
+            word-break: break-word;
         }
 
         /* Top EMI Loading Message Banner */
@@ -1127,6 +1130,7 @@
 
             // Calculate Top Summary Card Totals
             let totalActiveEmiAmount = 0;
+            let totalLoanAmount = 0;
             let totalPaidAmount = 0;
             let totalRemainingAmount = 0;
             let activeLoanCount = 0;
@@ -1141,6 +1145,7 @@
                     totalActiveEmiAmount += emiAmt;
                     activeLoanCount++;
                 }
+                totalLoanAmount += totalCount * emiAmt;
                 totalPaidAmount += paidCount * emiAmt;
                 totalRemainingAmount += remainingCount * emiAmt;
             });
@@ -1153,6 +1158,10 @@
                 <div class="total-summary-amount">₹${formatINR(totalActiveEmiAmount)}</div>
                 <div class="total-summary-footer">
                     <div class="total-summary-sub">
+                        <span>Total Loan</span>
+                        <strong>₹${formatINR(totalLoanAmount)}</strong>
+                    </div>
+                    <div class="total-summary-sub" style="text-align: center;">
                         <span>Total Paid</span>
                         <strong>₹${formatINR(totalPaidAmount)}</strong>
                     </div>
